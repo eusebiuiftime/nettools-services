@@ -99,15 +99,19 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void forgotPassword(ForgotPasswordDTO request) {
+        log.info("Password recovery requested");
+
         var user = this.userRepository.findByEmailIgnoreCase(request.email())
                 .orElse(null);
 
         if (user == null) {
+            log.debug("Password recovery skipped: user not found");
             return;
         }
 
         if (!Boolean.TRUE.equals(user.getEnabled())
                 || !Boolean.TRUE.equals(user.getEmailVerified())) {
+            log.debug("Password recovery skipped: account disabled or email unverified");
             return;
         }
 
@@ -127,8 +131,7 @@ public class AuthServiceImpl implements AuthService {
         this.applicationEventPublisher.publishEvent(
                 new TemporaryPasswordEvent(user.getEmail(), temporaryPassword, expiration)
         );
-
-
+        log.debug("TemporaryPasswordEvent published, awaiting commit: userId={}", user.getId());
     }
 
     private RegisterRequestDTO validateAndNormalize(RegisterRequestDTO request) {

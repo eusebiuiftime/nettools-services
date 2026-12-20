@@ -21,6 +21,7 @@ public class PasswordRecoveryListener {
             this.emailService.sendTemporaryPasswordEmail(
                     event.email(), event.temporaryPassword(), event.minutes()
             );
+            log.info("Temporary password email sent");
         } catch (RuntimeException ex) {
             log.error("Failed to send temporary password email: {}", ex.getClass().getSimpleName());
         }
