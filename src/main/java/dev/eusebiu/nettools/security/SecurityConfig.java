@@ -29,7 +29,8 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/auth/verify-email",
                                 "/api/auth/resend-verification",
-                                "/api/auth/login"
+                                "/api/auth/login",
+                                "/api/auth/forgot-password"
                         )
                 )
                 .sessionManagement(session -> session

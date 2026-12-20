@@ -42,7 +42,7 @@ public class VerificationServiceImpl implements VerificationService {
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void sendVerificationCode(Long userId) {
-        User user = this.userRepository.findById(userId)
+        var user = this.userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found"));
 
         int expiration = 10;
