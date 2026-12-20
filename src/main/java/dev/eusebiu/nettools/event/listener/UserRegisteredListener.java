@@ -1,7 +1,7 @@
 package dev.eusebiu.nettools.event.listener;
 
 import dev.eusebiu.nettools.event.UserRegisteredEvent;
-import dev.eusebiu.nettools.service.EmailVerificationService;
+import dev.eusebiu.nettools.service.VerificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -15,14 +15,14 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class UserRegisteredListener {
 
-    private final EmailVerificationService emailVerificationService;
+    private final VerificationService verificationService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserRegistered(UserRegisteredEvent event) {
         log.info("User registration commited: userId={}", event.userId());
 
         try {
-            this.emailVerificationService.sendVerificationCode(event.userId());
+            this.verificationService.sendVerificationCode(event.userId());
             log.info("Email verification sent: userId={}", event.userId());
         } catch (RuntimeException ex) {
             log.error("Email verification failed", ex);

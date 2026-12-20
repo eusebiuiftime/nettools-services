@@ -3,6 +3,7 @@ package dev.eusebiu.nettools.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -27,6 +28,12 @@ public class User extends BaseEntity {
 
     @Column(name = "password_hash")
     private String passwordHash;
+
+    @Column(name = "temporary_password_hash")
+    private String temporaryPasswordHash;
+
+    @Column(name = "temporary_password_expires_at")
+    private Instant temporaryPasswordExpiresAt;
 
     @Column(name = "enabled")
     private Boolean enabled;

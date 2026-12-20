@@ -1,11 +1,13 @@
 package dev.eusebiu.nettools.service.impl;
 
+import dev.eusebiu.nettools.dto.ForgotPasswordDTO;
 import dev.eusebiu.nettools.dto.LoginRequestDTO;
 import dev.eusebiu.nettools.dto.LoginResponseDTO;
 import dev.eusebiu.nettools.dto.RegisterRequestDTO;
 import dev.eusebiu.nettools.entity.Role;
 import dev.eusebiu.nettools.entity.User;
 import dev.eusebiu.nettools.enums.RoleEnum;
+import dev.eusebiu.nettools.event.TemporaryPasswordEvent;
 import dev.eusebiu.nettools.event.UserRegisteredEvent;
 import dev.eusebiu.nettools.exception.InvalidRegistrationException;
 import dev.eusebiu.nettools.exception.NicknameAlreadyExistsException;
@@ -24,6 +26,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.util.Locale;
 
 @Slf4j
@@ -90,6 +96,41 @@ public class AuthServiceImpl implements AuthService {
         return new LoginResponseDTO(token, "Bearer");
     }
 
+    @Override
+    @Transactional
+    public void forgotPassword(ForgotPasswordDTO request) {
+        var user = this.userRepository.findByEmailIgnoreCase(request.email())
+                .orElse(null);
+
+        if (user == null) {
+            return;
+        }
+
+        if (!Boolean.TRUE.equals(user.getEnabled())
+                || !Boolean.TRUE.equals(user.getEmailVerified())) {
+            return;
+        }
+
+        int expiration = 15;
+        String temporaryPassword = generateTemporaryPassword();
+
+        user.setTemporaryPasswordHash(
+                this.passwordEncoder.encode(temporaryPassword)
+        );
+
+        user.setTemporaryPasswordExpiresAt(
+                Instant.now().plus(expiration, ChronoUnit.MINUTES)
+        );
+
+        this.userRepository.save(user);
+
+        this.applicationEventPublisher.publishEvent(
+                new TemporaryPasswordEvent(user.getEmail(), temporaryPassword, expiration)
+        );
+
+
+    }
+
     private RegisterRequestDTO validateAndNormalize(RegisterRequestDTO request) {
         if (request == null
                 || request.email() == null || request.email().isBlank()
@@ -117,5 +158,14 @@ public class AuthServiceImpl implements AuthService {
                 email,
                 request.password()
         );
+    }
+
+    private String generateTemporaryPassword() {
+        SecureRandom random = new SecureRandom();
+
+        byte[] bytes = new byte[9];
+        random.nextBytes(bytes);
+
+        return Base64.getEncoder().encodeToString(bytes);
     }
 }

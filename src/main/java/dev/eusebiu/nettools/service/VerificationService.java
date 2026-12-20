@@ -2,7 +2,7 @@ package dev.eusebiu.nettools.service;
 
 import dev.eusebiu.nettools.entity.User;
 
-public interface EmailVerificationService {
+public interface VerificationService {
 
     void sendVerificationCode(Long userId);
 

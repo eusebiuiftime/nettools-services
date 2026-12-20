@@ -17,6 +17,8 @@ databaseChangeLog:
                   nickname VARCHAR(50) NOT NULL UNIQUE,
                   email VARCHAR(255) NOT NULL UNIQUE,
                   password_hash VARCHAR(255) NOT NULL,
+                  temporary_password_hash VARCHAR(255),
+                  temporary_password_expires_at TIMESTAMPTZ,
                   enabled BOOLEAN NOT NULL DEFAULT TRUE,
                   email_verified BOOLEAN NOT NULL DEFAULT FALSE,
                   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
