@@ -3,7 +3,6 @@ package dev.eusebiu.nettools.service.impl;
 import dev.eusebiu.nettools.entity.EmailVerificationToken;
 import dev.eusebiu.nettools.entity.User;
 import dev.eusebiu.nettools.event.ResendCodeEvent;
-import dev.eusebiu.nettools.exception.UserAlreadyExistException;
 import dev.eusebiu.nettools.exception.UserNotFoundException;
 import dev.eusebiu.nettools.exception.VerificationCodeException;
 import dev.eusebiu.nettools.repository.EmailVerificationTokenRepository;
@@ -66,12 +65,10 @@ public class VerificationServiceImpl implements VerificationService {
         log.info("Verification code resend requested");
 
         var user = this.userRepository
-                .findByEmailIgnoreCase(email).orElseThrow(() -> new VerificationCodeException(
-                        "Unable to resend verification code"
-                ));
+                .findByEmailIgnoreCase(email).orElse(null);
 
-        if (Boolean.TRUE.equals(user.getEmailVerified())) {
-            throw new VerificationCodeException("Email already verified");
+        if (user == null || Boolean.TRUE.equals(user.getEmailVerified())) {
+            return;
         }
 
         this.applicationEventPublisher.publishEvent(
@@ -83,6 +80,10 @@ public class VerificationServiceImpl implements VerificationService {
     @Override
     @Transactional(noRollbackFor = VerificationCodeException.class)
     public void verifyCode(String email, String code) {
+        if (code == null) {
+            throw new VerificationCodeException("Invalid verification code");
+        }
+
         EmailVerificationToken token = this.emailVerificationTokenRepository
                 .findLatestByUserEmail(email)
                 .orElseThrow(() -> new VerificationCodeException(
@@ -143,7 +144,7 @@ public class VerificationServiceImpl implements VerificationService {
             return HexFormat.of().formatHex(hash);
 
         } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException("SHA-256 algorithm not found", e);
+            throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
 }

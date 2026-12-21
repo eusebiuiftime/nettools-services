@@ -50,15 +50,11 @@ public class AuthServiceImpl implements AuthService {
         RegisterRequest requestNormalized = validateAndNormalize(request);
 
         if (this.userRepository.existsByEmail(requestNormalized.email())) {
-            throw new UserAlreadyExistException("User with email %s already exist"
-                    .formatted(requestNormalized.email())
-            );
+            throw new UserAlreadyExistException("Email is already registered");
         }
 
         if (this.userRepository.existsByNicknameIgnoreCase(requestNormalized.nickname())) {
-            throw new NicknameAlreadyExistsException("Nickname %s already registered"
-                    .formatted(requestNormalized.nickname())
-            );
+            throw new NicknameAlreadyExistsException("Nickname is already registered");
         }
 
         var role = roleRepository.findByName(RoleEnum.ROLE_USER)
@@ -125,8 +121,7 @@ public class AuthServiceImpl implements AuthService {
             return;
         }
 
-        if (!Boolean.TRUE.equals(user.getEnabled())
-                || !Boolean.TRUE.equals(user.getEmailVerified())) {
+        if (!isAccountActive(user)) {
             log.debug("Password recovery skipped: account disabled or email unverified");
             return;
         }
@@ -210,9 +205,13 @@ public class AuthServiceImpl implements AuthService {
         return Base64.getEncoder().encodeToString(bytes);
     }
 
+    private boolean isAccountActive(User user) {
+        return Boolean.TRUE.equals(user.getEnabled()) && Boolean.TRUE.equals(user.getEmailVerified());
+    }
+
     private boolean isTemporaryPasswordValid(User user, String password) {
-        return Boolean.TRUE.equals(user.getEnabled())
-                && Boolean.TRUE.equals(user.getEmailVerified())
+        return isAccountActive(user)
+                && password != null
                 && user.getTemporaryPasswordHash() != null
                 && user.getTemporaryPasswordExpiresAt() != null
                 && Instant.now().isBefore(user.getTemporaryPasswordExpiresAt())

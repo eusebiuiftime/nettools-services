@@ -1,17 +1,20 @@
 package dev.eusebiu.nettools.service.impl;
 
+import dev.eusebiu.nettools.dto.AccountResponse;
 import dev.eusebiu.nettools.dto.ChangePasswordRequest;
+import dev.eusebiu.nettools.dto.UpdateNicknameRequest;
+import dev.eusebiu.nettools.entity.User;
+import dev.eusebiu.nettools.exception.UserNotFoundException;
 import dev.eusebiu.nettools.repository.UserRepository;
 import dev.eusebiu.nettools.service.AccountService;
 import dev.eusebiu.nettools.util.ValidationUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.nio.charset.StandardCharsets;
 
 @Slf4j
 @Service
@@ -24,14 +27,7 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional
     public void changePassword(String email, ChangePasswordRequest request) {
-        var user = this.userRepository
-                .findForUpdateByIgnoreCase(email)
-                .orElseThrow(() -> new BadCredentialsException("Invalid credential"));
-
-        if (!Boolean.TRUE.equals(user.getEnabled())
-                || !Boolean.TRUE.equals(user.getEmailVerified())) {
-            throw new BadCredentialsException("Invalid credential");
-        }
+        var user = getAuthenticatedUser(email);
 
         if (request.currentPassword() == null
                 || !this.passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
@@ -48,5 +44,40 @@ public class AccountServiceImpl implements AccountService {
         user.setTemporaryPasswordHash(null);
         user.setTemporaryPasswordExpiresAt(null);
         this.userRepository.save(user);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AccountResponse getProfile(String email) {
+        var user = getAuthenticatedUser(email);
+
+        return AccountResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .nickname(user.getNickname())
+                .emailVerified(user.getEmailVerified())
+                .roles(user.getRoles().stream()
+                        .map(role -> role.getName().name())
+                        .toList())
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public void updateNickname(String email, UpdateNicknameRequest request) {
+        var user = this.userRepository.findForUpdateByIgnoreCase(email).orElseThrow(() -> new BadCredentialsException("User not found"));
+
+    }
+
+    private User getAuthenticatedUser(String email) {
+        var user = this.userRepository.findForUpdateByIgnoreCase(email)
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+
+        if (!Boolean.TRUE.equals(user.getEnabled())
+                || !Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new AccessDeniedException("Account is unavailable");
+        }
+
+        return user;
     }
 }
