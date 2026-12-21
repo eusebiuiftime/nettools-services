@@ -2,7 +2,7 @@ package dev.eusebiu.nettools.controller;
 
 import dev.eusebiu.nettools.config.ApiResponse;
 import dev.eusebiu.nettools.dto.ChangePasswordRequest;
-import dev.eusebiu.nettools.service.AuthService;
+import dev.eusebiu.nettools.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -16,14 +16,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AccountController {
 
-    private final AuthService authService;
+    private final AccountService accountService;
 
     @PostMapping("/change-password")
     public ResponseEntity<?> changePassword(
             @RequestBody ChangePasswordRequest request,
             Authentication authentication
     ) {
-        this.authService.changePassword(authentication.getName(), request);
+        this.accountService.changePassword(authentication.getName(), request);
         return ResponseEntity.ok(
                 ApiResponse.ok("Password changed successfully")
         );
