@@ -4,6 +4,7 @@ import dev.eusebiu.nettools.dto.AccountResponse;
 import dev.eusebiu.nettools.dto.ChangePasswordRequest;
 import dev.eusebiu.nettools.dto.UpdateNicknameRequest;
 import dev.eusebiu.nettools.entity.User;
+import dev.eusebiu.nettools.exception.NicknameAlreadyExistsException;
 import dev.eusebiu.nettools.exception.UserNotFoundException;
 import dev.eusebiu.nettools.repository.UserRepository;
 import dev.eusebiu.nettools.service.AccountService;
@@ -65,8 +66,20 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional
     public void updateNickname(String email, UpdateNicknameRequest request) {
-        var user = this.userRepository.findForUpdateByIgnoreCase(email).orElseThrow(() -> new BadCredentialsException("User not found"));
+        var user = getAuthenticatedUser(email);
 
+        if (request.nickname() == null || request.nickname().isBlank()) {
+            throw new IllegalArgumentException("Nickname is required");
+        }
+
+        String newNickname = request.nickname().trim();
+
+        if (this.userRepository.existsNicknameForAnotherUser(newNickname, user.getId())) {
+            throw new NicknameAlreadyExistsException("Nickname already registered");
+        }
+
+        user.setNickname(newNickname);
+        this.userRepository.save(user);
     }
 
     private User getAuthenticatedUser(String email) {

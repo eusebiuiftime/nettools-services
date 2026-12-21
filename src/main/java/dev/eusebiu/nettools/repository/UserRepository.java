@@ -4,6 +4,8 @@ import dev.eusebiu.nettools.entity.User;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
@@ -19,4 +21,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findForUpdateByIgnoreCase(String email);
+
+    @Query(value = """
+           select exists (
+               select 1
+               from "user" u
+               where lower(u.nickname) = lower(:nickname)
+                 and u.id <> :userId
+               )
+           """, nativeQuery = true)
+    boolean existsNicknameForAnotherUser(
+            @Param("nickname") String nickname,
+            @Param("userId") Long userId
+    );
+
 }
