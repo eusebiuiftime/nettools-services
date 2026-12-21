@@ -21,16 +21,19 @@ public class AuthController {
     private final VerificationService verificationService;
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
+    public ResponseEntity<?> register(
+            @RequestBody RegisterRequest request
+    ) {
         this.authService.register(request);
         return ResponseEntity.ok(
                 ApiResponse.ok("Register successfully. Check your email address.")
         );
-
     }
 
     @PostMapping("/verify-email")
-    public ResponseEntity<?> verifyEmail(@RequestBody VerifyEmailRequest request) {
+    public ResponseEntity<?> verifyEmail(
+            @RequestBody VerifyEmailRequest request
+    ) {
         this.verificationService.verifyCode(
                 request.email(),
                 request.code()
@@ -41,22 +44,28 @@ public class AuthController {
     }
 
     @PostMapping("/resend-verification")
-    public ResponseEntity<?> resendVerificationCode(String email) {
-        this.verificationService.resendVerificationCode(email);
+    public ResponseEntity<?> resendVerificationCode(
+            @RequestBody ResendVerificationCodeRequest request
+    ) {
+        this.verificationService.resendVerificationCode(request.email());
         return ResponseEntity.ok(
                 ApiResponse.ok("Verification code resend successfully.")
         );
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(
+            @RequestBody LoginRequest request
+    ){
         return ResponseEntity.ok(
                 ApiResponse.ok(this.authService.login(request))
         );
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+    public ResponseEntity<?> forgotPassword(
+            @RequestBody ForgotPasswordRequest request
+    ){
         this.authService.forgotPassword(request);
         return ResponseEntity.ok(
                 ApiResponse.ok("If the account exists, you will receive a temporary password by email.")
@@ -64,11 +73,12 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest request) {
+    public ResponseEntity<?> resetPassword(
+            @RequestBody ResetPasswordRequest request)
+    {
         this.authService.resetPassword(request);
         return ResponseEntity.ok(
                 ApiResponse.ok("Password reset successfully")
         );
     }
-
 }

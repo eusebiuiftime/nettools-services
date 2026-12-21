@@ -12,6 +12,7 @@ import dev.eusebiu.nettools.repository.RoleRepository;
 import dev.eusebiu.nettools.repository.UserRepository;
 import dev.eusebiu.nettools.security.JwtService;
 import dev.eusebiu.nettools.service.AuthService;
+import dev.eusebiu.nettools.util.ValidationUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -159,7 +160,7 @@ public class AuthServiceImpl implements AuthService {
             throw new BadCredentialsException("Invalid credentials");
         }
 
-        validatePassword(request.newPassword());
+        ValidationUtils.validatePassword(request.newPassword());
 
         if (request.newPassword().equals(request.temporaryPassword())) {
             throw new IllegalArgumentException("Choose a different password");
@@ -216,19 +217,5 @@ public class AuthServiceImpl implements AuthService {
                 && user.getTemporaryPasswordExpiresAt() != null
                 && Instant.now().isBefore(user.getTemporaryPasswordExpiresAt())
                 && passwordEncoder.matches(password, user.getTemporaryPasswordHash());
-    }
-
-    private void validatePassword(String password) {
-        if (password == null || password.isBlank()) {
-            throw new IllegalArgumentException("Password is required");
-        }
-
-        if (password.length() < 15) {
-            throw new IllegalArgumentException("Password must contain at least 15 characters");
-        }
-
-        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException("Password exceeds maximum length");
-        }
     }
 }
