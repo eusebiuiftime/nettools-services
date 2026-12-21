@@ -1,8 +1,6 @@
 package dev.eusebiu.nettools.dto;
 
-public record RegisterRequestDTO(
-        String nickname,
+public record LoginRequest(
         String email,
         String password
-) {
-}
+){}

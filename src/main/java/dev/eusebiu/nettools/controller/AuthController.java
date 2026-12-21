@@ -1,10 +1,7 @@
 package dev.eusebiu.nettools.controller;
 
 import dev.eusebiu.nettools.config.ApiResponse;
-import dev.eusebiu.nettools.dto.ForgotPasswordDTO;
-import dev.eusebiu.nettools.dto.LoginRequestDTO;
-import dev.eusebiu.nettools.dto.RegisterRequestDTO;
-import dev.eusebiu.nettools.dto.VerifyEmailRequestDTO;
+import dev.eusebiu.nettools.dto.*;
 import dev.eusebiu.nettools.service.AuthService;
 import dev.eusebiu.nettools.service.VerificationService;
 import lombok.RequiredArgsConstructor;
@@ -24,16 +21,16 @@ public class AuthController {
     private final VerificationService verificationService;
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequestDTO request) {
+    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
         this.authService.register(request);
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(ApiResponse.ok("Register successfully. Check your email address."));
+        return ResponseEntity.ok(
+                ApiResponse.ok("Register successfully. Check your email address.")
+        );
 
     }
 
     @PostMapping("/verify-email")
-    public ResponseEntity<?> verifyEmail(@RequestBody VerifyEmailRequestDTO request) {
+    public ResponseEntity<?> verifyEmail(@RequestBody VerifyEmailRequest request) {
         this.verificationService.verifyCode(
                 request.email(),
                 request.code()
@@ -52,17 +49,25 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequestDTO request) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
         return ResponseEntity.ok(
                 ApiResponse.ok(this.authService.login(request))
         );
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordDTO request) {
+    public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordRequest request) {
         this.authService.forgotPassword(request);
         return ResponseEntity.ok(
                 ApiResponse.ok("If the account exists, you will receive a temporary password by email.")
+        );
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest request) {
+        this.authService.resetPassword(request);
+        return ResponseEntity.ok(
+                ApiResponse.ok("Password reset successfully")
         );
     }
 

@@ -1,6 +1,6 @@
 package dev.eusebiu.nettools.dto;
 
-public record VerifyEmailRequestDTO(
+public record VerifyEmailRequest(
         String email,
         String code
 ) {

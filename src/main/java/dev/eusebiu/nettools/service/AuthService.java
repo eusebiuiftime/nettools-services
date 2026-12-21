@@ -1,15 +1,14 @@
 package dev.eusebiu.nettools.service;
 
-import dev.eusebiu.nettools.dto.ForgotPasswordDTO;
-import dev.eusebiu.nettools.dto.LoginRequestDTO;
-import dev.eusebiu.nettools.dto.LoginResponseDTO;
-import dev.eusebiu.nettools.dto.RegisterRequestDTO;
+import dev.eusebiu.nettools.dto.*;
 
 public interface AuthService {
 
-    void register(RegisterRequestDTO request);
+    void register(RegisterRequest request);
 
-    LoginResponseDTO login(LoginRequestDTO request);
+    LoginResponse login(LoginRequest request);
 
-    void forgotPassword(ForgotPasswordDTO request);
+    void forgotPassword(ForgotPasswordRequest request);
+
+    void resetPassword(ResetPasswordRequest request);
 }

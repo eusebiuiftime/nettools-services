@@ -1,10 +1,6 @@
 package dev.eusebiu.nettools.service.impl;
 
-import dev.eusebiu.nettools.dto.ForgotPasswordDTO;
-import dev.eusebiu.nettools.dto.LoginRequestDTO;
-import dev.eusebiu.nettools.dto.LoginResponseDTO;
-import dev.eusebiu.nettools.dto.RegisterRequestDTO;
-import dev.eusebiu.nettools.entity.Role;
+import dev.eusebiu.nettools.dto.*;
 import dev.eusebiu.nettools.entity.User;
 import dev.eusebiu.nettools.enums.RoleEnum;
 import dev.eusebiu.nettools.event.TemporaryPasswordEvent;
@@ -20,12 +16,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -46,9 +44,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public void register(RegisterRequestDTO request) {
+    public void register(RegisterRequest request) {
         log.info("User registration started");
-        RegisterRequestDTO requestNormalized = validateAndNormalize(request);
+        RegisterRequest requestNormalized = validateAndNormalize(request);
 
         if (this.userRepository.existsByEmail(requestNormalized.email())) {
             throw new UserAlreadyExistException("User with email %s already exist"
@@ -85,20 +83,37 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public LoginResponseDTO login(LoginRequestDTO request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.email(),
-                        request.password()
-                )
-        );
-        String token = this.jwtService.generateAccessToken(authentication);
-        return new LoginResponseDTO(token, "Bearer");
+    public LoginResponse login(LoginRequest request) {
+        try {
+            Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            request.email(),
+                            request.password()
+                    )
+            );
+            String token = this.jwtService.generateAccessToken(authentication);
+            return new LoginResponse(token, "Bearer", false);
+
+        } catch (BadCredentialsException e) {
+            var user = this.userRepository
+                    .findByEmailIgnoreCase(request.email())
+                    .orElse(null);
+
+            if (user == null) {
+                throw e;
+            }
+
+            if (!isTemporaryPasswordValid(user, request.password())) {
+                throw e;
+            }
+
+            return new LoginResponse(null, null, true);
+        }
     }
 
     @Override
     @Transactional
-    public void forgotPassword(ForgotPasswordDTO request) {
+    public void forgotPassword(ForgotPasswordRequest request) {
         log.info("Password recovery requested");
 
         var user = this.userRepository.findByEmailIgnoreCase(request.email())
@@ -134,7 +149,29 @@ public class AuthServiceImpl implements AuthService {
         log.debug("TemporaryPasswordEvent published, awaiting commit: userId={}", user.getId());
     }
 
-    private RegisterRequestDTO validateAndNormalize(RegisterRequestDTO request) {
+    @Override
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        var user = this.userRepository.findForUpdateByIgnoreCase(request.email())
+                .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
+
+        if (!isTemporaryPasswordValid(user, request.temporaryPassword())) {
+            throw new BadCredentialsException("Invalid credentials");
+        }
+
+        validatePassword(request.newPassword());
+
+        if (request.newPassword().equals(request.temporaryPassword())) {
+            throw new IllegalArgumentException("Choose a different password");
+        }
+
+        user.setPasswordHash(this.passwordEncoder.encode(request.newPassword()));
+        user.setTemporaryPasswordHash(null);
+        user.setTemporaryPasswordExpiresAt(null);
+        this.userRepository.save(user);
+    }
+
+    private RegisterRequest validateAndNormalize(RegisterRequest request) {
         if (request == null
                 || request.email() == null || request.email().isBlank()
                 || request.nickname() == null || request.nickname().isBlank()
@@ -156,7 +193,7 @@ public class AuthServiceImpl implements AuthService {
         if (request.password().length() < 8) {
             throw new InvalidRegistrationException("Password must contain at least 8 characters");
         }
-        return new RegisterRequestDTO(
+        return new RegisterRequest(
                 nickname,
                 email,
                 request.password()
@@ -170,5 +207,28 @@ public class AuthServiceImpl implements AuthService {
         random.nextBytes(bytes);
 
         return Base64.getEncoder().encodeToString(bytes);
+    }
+
+    private boolean isTemporaryPasswordValid(User user, String password) {
+        return Boolean.TRUE.equals(user.getEnabled())
+                && Boolean.TRUE.equals(user.getEmailVerified())
+                && user.getTemporaryPasswordHash() != null
+                && user.getTemporaryPasswordExpiresAt() != null
+                && Instant.now().isBefore(user.getTemporaryPasswordExpiresAt())
+                && passwordEncoder.matches(password, user.getTemporaryPasswordHash());
+    }
+
+    private void validatePassword(String password) {
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("Password is required");
+        }
+
+        if (password.length() < 15) {
+            throw new IllegalArgumentException("Password must contain at least 15 characters");
+        }
+
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Password exceeds maximum length");
+        }
     }
 }
