@@ -9,7 +9,7 @@ import dev.eusebiu.nettools.repository.EmailVerificationTokenRepository;
 import dev.eusebiu.nettools.repository.UserRepository;
 import dev.eusebiu.nettools.service.EmailService;
 import dev.eusebiu.nettools.service.VerificationService;
-
+import dev.eusebiu.nettools.util.HashUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -46,7 +46,7 @@ public class VerificationServiceImpl implements VerificationService {
 
         int expiration = 10;
         String code = generateCode();
-        String tokenHash = hashCode(code);
+        String tokenHash = HashUtils.sha256(code);
 
         EmailVerificationToken token = EmailVerificationToken.builder()
                 .user(user)
@@ -110,7 +110,7 @@ public class VerificationServiceImpl implements VerificationService {
             throw new VerificationCodeException("Too many failed attempts. Please request a new verification code.");
         }
 
-        String hash = hashCode(code);
+        String hash = HashUtils.sha256(code);
         String storedHash = token.getTokenHash();
 
         if (!hash.equals(storedHash)) {
@@ -133,18 +133,5 @@ public class VerificationServiceImpl implements VerificationService {
         return "%06d".formatted(code);
     }
 
-    private String hashCode(String code) {
-        try {
-            MessageDigest algorithm = MessageDigest.getInstance("SHA-256");
 
-            byte[] hash = algorithm.digest(
-                        code.getBytes(StandardCharsets.UTF_8)
-            );
-
-            return HexFormat.of().formatHex(hash);
-
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is unavailable", e);
-        }
-    }
 }

@@ -24,7 +24,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -206,7 +205,8 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private boolean isAccountActive(User user) {
-        return Boolean.TRUE.equals(user.getEnabled()) && Boolean.TRUE.equals(user.getEmailVerified());
+        return Boolean.TRUE.equals(user.getEnabled())
+                && Boolean.TRUE.equals(user.getEmailVerified());
     }
 
     private boolean isTemporaryPasswordValid(User user, String password) {
