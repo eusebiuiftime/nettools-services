@@ -12,6 +12,7 @@ import dev.eusebiu.nettools.repository.RoleRepository;
 import dev.eusebiu.nettools.repository.UserRepository;
 import dev.eusebiu.nettools.security.JwtService;
 import dev.eusebiu.nettools.service.AuthService;
+import dev.eusebiu.nettools.service.RefreshTokenService;
 import dev.eusebiu.nettools.util.ValidationUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +41,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final AuthenticationManager authenticationManager;
+    private final RefreshTokenService refreshTokenService;
     private final JwtService jwtService;
 
     @Override
@@ -80,31 +82,18 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResponse login(LoginRequest request) {
+        Authentication authentication;
         try {
-            Authentication authentication = authenticationManager.authenticate(
+            authentication = this.authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
                             request.email(),
                             request.password()
                     )
             );
-            String token = this.jwtService.generateAccessToken(authentication);
-            return new LoginResponse(token, "Bearer", false);
-
         } catch (BadCredentialsException e) {
-            var user = this.userRepository
-                    .findByEmailIgnoreCase(request.email())
-                    .orElse(null);
-
-            if (user == null) {
-                throw e;
-            }
-
-            if (!isTemporaryPasswordValid(user, request.password())) {
-                throw e;
-            }
-
-            return new LoginResponse(null, null, true);
+            return temporaryLogin(request);
         }
+        return createSession(authentication);
     }
 
     @Override
@@ -127,15 +116,12 @@ public class AuthServiceImpl implements AuthService {
 
         int expiration = 15;
         String temporaryPassword = generateTemporaryPassword();
-
         user.setTemporaryPasswordHash(
                 this.passwordEncoder.encode(temporaryPassword)
         );
-
         user.setTemporaryPasswordExpiresAt(
                 Instant.now().plus(expiration, ChronoUnit.MINUTES)
         );
-
         this.userRepository.save(user);
 
         this.applicationEventPublisher.publishEvent(
@@ -195,12 +181,42 @@ public class AuthServiceImpl implements AuthService {
         );
     }
 
+    private LoginResponse createSession(Authentication authentication) {
+        var user = this.userRepository
+                .findForUpdateByIgnoreCase(authentication.getName())
+                .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
+
+        String accessToken = this.jwtService.generateAccessToken(authentication);
+        String refreshToken = this.refreshTokenService.createRefreshToken(user);
+
+        return LoginResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .passwordResetRequired(false)
+                .build();
+    }
+
+    private LoginResponse temporaryLogin(LoginRequest request) {
+        var user = this.userRepository.findByEmailIgnoreCase(request.email())
+                .orElse(null);
+
+        if (user == null || !isTemporaryPasswordValid(user, request.password())) {
+            throw new BadCredentialsException("Invalid credentials");
+        }
+
+        return LoginResponse.builder()
+                .accessToken(null)
+                .refreshToken(null)
+                .tokenType(null)
+                .passwordResetRequired(true)
+                .build();
+    }
+
     private String generateTemporaryPassword() {
         SecureRandom random = new SecureRandom();
-
         byte[] bytes = new byte[9];
         random.nextBytes(bytes);
-
         return Base64.getEncoder().encodeToString(bytes);
     }
 
