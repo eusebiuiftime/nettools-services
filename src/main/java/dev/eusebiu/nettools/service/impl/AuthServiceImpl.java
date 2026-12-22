@@ -21,6 +21,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -186,7 +187,12 @@ public class AuthServiceImpl implements AuthService {
                 .findForUpdateByIgnoreCase(authentication.getName())
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
 
-        String accessToken = this.jwtService.generateAccessToken(authentication);
+        String accessToken = this.jwtService.generateAccessToken(
+                authentication.getName(),
+                authentication.getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .toList()
+        );
         String refreshToken = this.refreshTokenService.createRefreshToken(user);
 
         return LoginResponse.builder()

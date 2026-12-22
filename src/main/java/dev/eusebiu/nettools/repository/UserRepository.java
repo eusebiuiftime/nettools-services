@@ -35,4 +35,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("userId") Long userId
     );
 
+
+    @Query(value = """
+           select u.*
+           from "user" u
+           join refresh_token rf on rt.user_id_fk = u.id
+           where rt.token_hash = :tokenHash
+           for update of u
+           """, nativeQuery = true)
+    Optional<User> findForUpdateByTokenHash(
+            @Param("tokenHash") String tokenHash
+    );
+
 }

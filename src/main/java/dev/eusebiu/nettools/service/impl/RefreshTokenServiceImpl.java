@@ -28,7 +28,6 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
                 .tokenHash(HashUtils.sha256(token))
-                .tokenHash(token)
                 .sessionId(UUID.randomUUID())
                 .createdAt(now)
                 .expiresAt(now.plus(15, ChronoUnit.DAYS))
