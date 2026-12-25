@@ -8,5 +8,9 @@ public interface RefreshTokenService {
 
     String createRefreshToken(User user);
 
-    RefreshResponse refresh(RefreshRequest refreshRequest);
+    RefreshResponse refresh(RefreshRequest request);
+
+    void revokeSession(String refreshToken);
+
+    void revokeAllSessions(String email);
 }

@@ -92,4 +92,12 @@ public class AuthController {
                 ApiResponse.ok(this.refreshTokenService.refresh(request))
         );
     }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(@RequestBody LogoutRequest request) {
+        this.authService.logout(request);
+        return ResponseEntity.ok(
+                ApiResponse.ok("Logged out successfully")
+        );
+    }
 }

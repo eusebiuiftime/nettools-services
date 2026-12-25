@@ -34,4 +34,12 @@ public class AccountController {
                 )
         );
     }
+
+    @PostMapping("/logout-all")
+    public ResponseEntity<?> logoutAll(Authentication authentication) {
+        this.accountService.logoutAll(authentication.getName());
+        return ResponseEntity.ok(
+                ApiResponse.ok("All sessions revoked successfully")
+        );
+    }
 }

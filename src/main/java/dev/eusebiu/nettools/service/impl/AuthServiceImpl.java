@@ -134,7 +134,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
-        var user = this.userRepository.findForUpdateByIgnoreCase(request.email())
+        var user = this.userRepository.findForUpdateByEmailIgnoreCase(request.email())
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
 
         if (!isTemporaryPasswordValid(user, request.temporaryPassword())) {
@@ -151,6 +151,11 @@ public class AuthServiceImpl implements AuthService {
         user.setTemporaryPasswordHash(null);
         user.setTemporaryPasswordExpiresAt(null);
         this.userRepository.save(user);
+    }
+
+    @Override
+    public void logout(LogoutRequest request) {
+        this.refreshTokenService.revokeSession(request.refreshToken());
     }
 
     private RegisterRequest validateAndNormalize(RegisterRequest request) {
@@ -184,7 +189,7 @@ public class AuthServiceImpl implements AuthService {
 
     private LoginResponse createSession(Authentication authentication) {
         var user = this.userRepository
-                .findForUpdateByIgnoreCase(authentication.getName())
+                .findForUpdateByEmailIgnoreCase(authentication.getName())
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
 
         String accessToken = this.jwtService.generateAccessToken(

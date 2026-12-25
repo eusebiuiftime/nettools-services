@@ -5,6 +5,7 @@ import dev.eusebiu.nettools.dto.RefreshResponse;
 import dev.eusebiu.nettools.entity.RefreshToken;
 import dev.eusebiu.nettools.entity.User;
 import dev.eusebiu.nettools.exception.InvalidRefreshTokenException;
+import dev.eusebiu.nettools.exception.UserNotFoundException;
 import dev.eusebiu.nettools.repository.RefreshTokenRepository;
 import dev.eusebiu.nettools.repository.UserRepository;
 import dev.eusebiu.nettools.security.JwtService;
@@ -39,6 +40,7 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     }
 
     @Override
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public RefreshResponse refresh(RefreshRequest request) {
         if (request.refreshToken() == null || request.refreshToken().isBlank()) {
             throw new InvalidRefreshTokenException();
@@ -86,6 +88,37 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public void revokeSession(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new IllegalArgumentException("Refresh token is required");
+        }
+
+        String tokenHash = HashUtils.sha256(refreshToken);
+
+        if (this.userRepository.findForUpdateByTokenHash(tokenHash).isEmpty()) {
+            return;
+        }
+
+        this.refreshTokenRepository.findByTokenHash(tokenHash)
+                .ifPresent(token -> this.refreshTokenRepository.revokeSession(
+                        token.getSessionId(), Instant.now()
+                ));
+    }
+
+    @Override
+    @Transactional
+    public void revokeAllSessions(String email) {
+        var user = this.userRepository.findForUpdateByEmailIgnoreCase(email)
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+
+        this.refreshTokenRepository.revokeAllSessions(
+                user.getId(),
+                Instant.now()
+        );
     }
 
     private String saveRefreshToken(User user, UUID sessionId, Instant expiresAt) {

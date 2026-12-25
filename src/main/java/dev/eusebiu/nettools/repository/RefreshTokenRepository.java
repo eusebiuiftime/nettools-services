@@ -22,10 +22,22 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
            update refresh_token
            set revoked_at = :revokedAt
            where session_id = :sessionId
-             and revoked_at is null 
+             and revoked_at is null
           """, nativeQuery = true)
     void revokeSession(
             @Param("sessionId") UUID sessionId,
+            @Param("revokedAt") Instant revokedAt
+    );
+
+    @Modifying
+    @Query(value = """
+           update refresh_token
+           set revoked_at = :revokedAt
+           where user_id_fk = :userId
+             and revoked_at is null
+           """, nativeQuery = true)
+    void revokeAllSessions(
+            @Param("userId") Long userId,
             @Param("revokedAt") Instant revokedAt
     );
 }

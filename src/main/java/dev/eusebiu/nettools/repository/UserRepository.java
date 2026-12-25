@@ -20,7 +20,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmailIgnoreCase(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<User> findForUpdateByIgnoreCase(String email);
+    Optional<User> findForUpdateByEmailIgnoreCase(String email);
 
     @Query(value = """
            select exists (
@@ -39,7 +39,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = """
            select u.*
            from "user" u
-           join refresh_token rf on rt.user_id_fk = u.id
+           join refresh_token rf on rf.user_id_fk = u.id
            where rf.token_hash = :tokenHash
            for update of u
            """, nativeQuery = true)

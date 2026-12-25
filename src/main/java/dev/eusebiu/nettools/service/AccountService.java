@@ -12,5 +12,5 @@ public interface AccountService {
 
     void updateNickname(String email, UpdateNicknameRequest request);
 
-
+    void logoutAll(String email);
 }

@@ -8,6 +8,7 @@ import dev.eusebiu.nettools.exception.NicknameAlreadyExistsException;
 import dev.eusebiu.nettools.exception.UserNotFoundException;
 import dev.eusebiu.nettools.repository.UserRepository;
 import dev.eusebiu.nettools.service.AccountService;
+import dev.eusebiu.nettools.service.RefreshTokenService;
 import dev.eusebiu.nettools.util.ValidationUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +25,7 @@ public class AccountServiceImpl implements AccountService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenService refreshTokenService;
 
     @Override
     @Transactional
@@ -82,8 +84,13 @@ public class AccountServiceImpl implements AccountService {
         this.userRepository.save(user);
     }
 
+    @Override
+    public void logoutAll(String email) {
+        this.refreshTokenService.revokeAllSessions(email);
+    }
+
     private User getAuthenticatedUser(String email) {
-        var user = this.userRepository.findForUpdateByIgnoreCase(email)
+        var user = this.userRepository.findForUpdateByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UserNotFoundException("User not found"));
 
         if (!Boolean.TRUE.equals(user.getEnabled())
