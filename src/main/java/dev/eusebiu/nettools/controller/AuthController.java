@@ -3,6 +3,7 @@ package dev.eusebiu.nettools.controller;
 import dev.eusebiu.nettools.config.ApiResponse;
 import dev.eusebiu.nettools.dto.*;
 import dev.eusebiu.nettools.service.AuthService;
+import dev.eusebiu.nettools.service.RefreshTokenService;
 import dev.eusebiu.nettools.service.VerificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final VerificationService verificationService;
+    private final RefreshTokenService refreshTokenService;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(
@@ -79,6 +81,15 @@ public class AuthController {
         this.authService.resetPassword(request);
         return ResponseEntity.ok(
                 ApiResponse.ok("Password reset successfully")
+        );
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refresh(
+            @RequestBody RefreshRequest request
+    ) {
+        return  ResponseEntity.ok(
+                ApiResponse.ok(this.refreshTokenService.refresh(request))
         );
     }
 }

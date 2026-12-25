@@ -90,4 +90,11 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("User not found", status));
     }
 
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<?> handleInvalidRefreshTokenException(InvalidRefreshTokenException e) {
+        log.warn("Invalid refresh token: {}", e.getClass().getSimpleName());
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        return ResponseEntity.status(status)
+                .body(ApiResponse.error("Invalid refresh token", status));
+    }
 }

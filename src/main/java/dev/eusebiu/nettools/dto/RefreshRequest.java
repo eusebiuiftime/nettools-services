@@ -1,4 +1,6 @@
 package dev.eusebiu.nettools.dto;
 
-public record RefreshRequest() {
+public record RefreshRequest(
+        String refreshToken
+) {
 }

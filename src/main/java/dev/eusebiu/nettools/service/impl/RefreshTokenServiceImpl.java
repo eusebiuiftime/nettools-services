@@ -1,12 +1,18 @@
 package dev.eusebiu.nettools.service.impl;
 
+import dev.eusebiu.nettools.dto.RefreshRequest;
+import dev.eusebiu.nettools.dto.RefreshResponse;
 import dev.eusebiu.nettools.entity.RefreshToken;
 import dev.eusebiu.nettools.entity.User;
+import dev.eusebiu.nettools.exception.InvalidRefreshTokenException;
 import dev.eusebiu.nettools.repository.RefreshTokenRepository;
+import dev.eusebiu.nettools.repository.UserRepository;
+import dev.eusebiu.nettools.security.JwtService;
 import dev.eusebiu.nettools.service.RefreshTokenService;
 import dev.eusebiu.nettools.util.HashUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -19,20 +25,78 @@ import java.util.UUID;
 public class RefreshTokenServiceImpl implements RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final UserRepository userRepository;
+    private final JwtService jwtService;
 
     @Override
+    @Transactional
     public String createRefreshToken(User user) {
-        String token = generateToken();
+        return saveRefreshToken(
+                user,
+                UUID.randomUUID(),
+                Instant.now().plus(15, ChronoUnit.MINUTES)
+        );
+    }
+
+    @Override
+    public RefreshResponse refresh(RefreshRequest request) {
+        if (request.refreshToken() == null || request.refreshToken().isBlank()) {
+            throw new InvalidRefreshTokenException();
+        }
+
+        String tokenHash = HashUtils.sha256(request.refreshToken());
+
+        var user = this.userRepository.findForUpdateByTokenHash(tokenHash)
+                .orElseThrow(() -> new InvalidRefreshTokenException());
+
+        var oldToken = this.refreshTokenRepository.findByTokenHash(tokenHash)
+                .orElseThrow(() -> new InvalidRefreshTokenException());
+
         Instant now = Instant.now();
 
+        if (oldToken.getRevokedAt() != null) {
+            this.refreshTokenRepository.revokeSession(oldToken.getSessionId(), now);
+            throw new InvalidRefreshTokenException();
+        }
+
+        if (!now.isBefore(oldToken.getExpiresAt())
+                || !Boolean.TRUE.equals(user.getEnabled())
+                || !Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new InvalidRefreshTokenException();
+        }
+
+        oldToken.setRevokedAt(now);
+
+        //creazione del nuovo token
+        String refreshToken = saveRefreshToken(
+                user,
+                oldToken.getSessionId(),
+                oldToken.getExpiresAt()
+        );
+
+        String accessToken = this.jwtService.generateAccessToken(
+                user.getEmail(),
+                user.getRoles().stream()
+                        .map(role -> role.getName().name())
+                        .toList()
+        );
+
+        return RefreshResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .build();
+    }
+
+    private String saveRefreshToken(User user, UUID sessionId, Instant expiresAt) {
+        String token = generateToken();
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
                 .tokenHash(HashUtils.sha256(token))
-                .sessionId(UUID.randomUUID())
-                .createdAt(now)
-                .expiresAt(now.plus(15, ChronoUnit.DAYS))
+                .sessionId(sessionId)
+                .createdAt(Instant.now())
+                .expiresAt(expiresAt)
                 .build();
-
         this.refreshTokenRepository.save(refreshToken);
         return token;
     }
